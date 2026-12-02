@@ -5,7 +5,7 @@ from .analytics import clean_multipliers
 
 def parse_values(raw: str):
     """Parse pasted values separated by whitespace, commas, or semicolons."""
-    parts=[p for p in re.split(r"[\\s,;]+",raw.strip()) if p]
+    parts=[p for p in re.split(r"[\s,;]+",raw.strip()) if p]
     parsed=[]
     for part in parts:
         token=part.strip().lower().removesuffix("x")
