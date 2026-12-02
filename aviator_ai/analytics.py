@@ -77,3 +77,17 @@ def chronological_model_test(values: Iterable[float], threshold:float=2.0, min_r
       "baseline_brier":float(brier_score_loss(test.target,baseline)),
       "roc_auc":float(roc_auc_score(test.target,p)) if test.target.nunique()==2 else None,
       "note":"One holdout is preliminary; validate on later unseen data. Not a betting signal."}
+
+
+def wilson_interval(values: Iterable[float], threshold: float=2.0, z: float=1.959963984540054) -> dict:
+    """Wilson score interval for an observed threshold-hit rate (iid approximation)."""
+    x=clean_multipliers(values)
+    if threshold<=0 or z<=0:
+        raise ValueError("threshold and z must be positive")
+    n=len(x); hits=int(np.count_nonzero(x>=threshold)); p=hits/n
+    denom=1+z*z/n
+    center=(p+z*z/(2*n))/denom
+    margin=(z*math.sqrt(p*(1-p)/n+z*z/(4*n*n)))/denom
+    return {"threshold":float(threshold),"hits":hits,"count":n,"rate":float(p),
+            "lower":float(max(0.0,center-margin)),"upper":float(min(1.0,center+margin)),
+            "note":"Approximate Wilson interval; assumes independent, identically distributed rounds."}
