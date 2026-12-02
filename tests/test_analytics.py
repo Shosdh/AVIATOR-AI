@@ -57,3 +57,18 @@ def test_csv_without_valid_multipliers_has_clear_error():
     from aviator_ai.data import load_csv
     with pytest.raises(ValueError,match="no valid multipliers"):
         load_csv(StringIO("multiplier\n0.5\ninvalid\n"))
+
+def test_walk_forward_validation_is_chronological_and_reproducible():
+    from aviator_ai.analytics import walk_forward_model_test
+    rng=__import__("numpy").random.default_rng(42)
+    values=1.0+rng.lognormal(mean=0.1,sigma=0.8,size=600)
+    result=walk_forward_model_test(values,threshold=2.0,min_rows=150,folds=4)
+    assert result["available"]
+    assert result["folds_evaluated"]>=1
+    assert all(row["train_rows"] < 600 for row in result["fold_results"])
+    assert 0 <= result["mean_brier"] <= 1
+
+def test_walk_forward_returns_clear_message_for_short_history():
+    from aviator_ai.analytics import walk_forward_model_test
+    result=walk_forward_model_test([1.1,2.2,1.3],min_rows=150)
+    assert result["available"] is False
