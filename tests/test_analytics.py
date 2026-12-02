@@ -27,3 +27,13 @@ def test_wilson_all_zero_and_all_one_are_finite():
     high=wilson_interval([2.1,3.0],2.0)
     assert 0 <= low["lower"] <= low["upper"] <= 1
     assert 0 <= high["lower"] <= high["upper"] <= 1
+
+def test_manual_parser_accepts_x_suffix_and_newlines():
+    from aviator_ai.data import parse_values
+    assert parse_values("1.2x\n2.5X, 3.0").tolist()==[1.2,2.5,3.0]
+
+def test_csv_multiplier_header_is_case_and_space_insensitive():
+    from io import StringIO
+    from aviator_ai.data import load_csv
+    result=load_csv(StringIO(" Multiplier ,round\n1.2,1\n2.4,2\n"))
+    assert result.multiplier.tolist()==[1.2,2.4]
