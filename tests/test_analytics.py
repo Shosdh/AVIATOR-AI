@@ -37,3 +37,23 @@ def test_csv_multiplier_header_is_case_and_space_insensitive():
     from aviator_ai.data import load_csv
     result=load_csv(StringIO(" Multiplier ,round\n1.2,1\n2.4,2\n"))
     assert result.multiplier.tolist()==[1.2,2.4]
+
+def test_csv_accepts_x_suffix_and_preserves_source_rows():
+    from io import StringIO
+    from aviator_ai.data import load_csv
+    result=load_csv(StringIO("multiplier\n1.2x\n0.8x\n2.5X\n"))
+    assert result.multiplier.tolist()==[1.2,2.5]
+    assert result.source_row.tolist()==[2,4]
+
+def test_csv_sorts_valid_timestamps_chronologically():
+    from io import StringIO
+    from aviator_ai.data import load_csv
+    result=load_csv(StringIO("timestamp,multiplier\n2026-01-02T00:00:00Z,2.0\n2026-01-01T00:00:00Z,1.5\n"))
+    assert result.multiplier.tolist()==[1.5,2.0]
+    assert result.timestamp.is_monotonic_increasing
+
+def test_csv_without_valid_multipliers_has_clear_error():
+    from io import StringIO
+    from aviator_ai.data import load_csv
+    with pytest.raises(ValueError,match="no valid multipliers"):
+        load_csv(StringIO("multiplier\n0.5\ninvalid\n"))
