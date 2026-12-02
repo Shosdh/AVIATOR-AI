@@ -91,3 +91,48 @@ def wilson_interval(values: Iterable[float], threshold: float=2.0, z: float=1.95
     return {"threshold":float(threshold),"hits":hits,"count":n,"rate":float(p),
             "lower":float(max(0.0,center-margin)),"upper":float(min(1.0,center+margin)),
             "note":"Approximate Wilson interval; assumes independent, identically distributed rounds."}
+
+
+def walk_forward_model_test(values: Iterable[float], threshold: float=2.0,
+                            min_rows: int=150, folds: int=5) -> dict:
+    """Expanding-window evaluation; every test fold occurs after its training data."""
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.metrics import accuracy_score, brier_score_loss
+    from sklearn.model_selection import TimeSeriesSplit
+
+    x=clean_multipliers(values)
+    if folds<2:
+        raise ValueError("folds must be >= 2")
+    if len(x)<min_rows:
+        return {"available":False,"reason":f"Need {min_rows} valid rounds; got {len(x)}."}
+    frame=pd.DataFrame({"target":(x>=threshold).astype(int)})
+    for lag in range(1,6):
+        frame[f"lag_{lag}"]=pd.Series(x).shift(lag)
+    frame=frame.dropna().reset_index(drop=True)
+    splitter=TimeSeriesSplit(n_splits=folds)
+    scores=[]
+    for fold,(train_idx,test_idx) in enumerate(splitter.split(frame),start=1):
+        train,test=frame.iloc[train_idx],frame.iloc[test_idx]
+        if train.target.nunique()<2:
+            continue
+        features=[f"lag_{i}" for i in range(1,6)]
+        model=LogisticRegression(max_iter=1000).fit(train[features],train.target)
+        probabilities=model.predict_proba(test[features])[:,1]
+        baseline=np.full(len(test),float(train.target.mean()))
+        scores.append({
+            "fold":fold,"train_rows":len(train),"test_rows":len(test),
+            "accuracy":float(accuracy_score(test.target,probabilities>=.5)),
+            "baseline_accuracy":float(accuracy_score(test.target,baseline>=.5)),
+            "brier":float(brier_score_loss(test.target,probabilities)),
+            "baseline_brier":float(brier_score_loss(test.target,baseline)),
+        })
+    if not scores:
+        return {"available":False,"reason":"No fold had both classes in its training data."}
+    return {
+        "available":True,"folds_evaluated":len(scores),"fold_results":scores,
+        "mean_accuracy":float(np.mean([v["accuracy"] for v in scores])),
+        "mean_baseline_accuracy":float(np.mean([v["baseline_accuracy"] for v in scores])),
+        "mean_brier":float(np.mean([v["brier"] for v in scores])),
+        "mean_baseline_brier":float(np.mean([v["baseline_brier"] for v in scores])),
+        "note":"Expanding-window historical evaluation only. Better scores do not guarantee future performance or a betting edge."
+    }
