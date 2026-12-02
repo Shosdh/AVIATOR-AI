@@ -9,7 +9,8 @@ def parse_values(raw:str):
 
 def load_csv(file):
     df=pd.read_csv(file)
-    col="multiplier" if "multiplier" in df.columns else None
+    normalized={str(c).strip().lower():c for c in df.columns}
+    col=normalized.get("multiplier")
     if col is None:
         numeric=df.select_dtypes(include="number").columns.tolist()
         if len(numeric)!=1: raise ValueError("CSV needs a multiplier column or exactly one numeric column.")
