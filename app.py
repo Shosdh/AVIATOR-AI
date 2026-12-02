@@ -2,7 +2,7 @@ from __future__ import annotations
 import pandas as pd
 import plotly.express as px
 import streamlit as st
-from aviator_ai.analytics import distribution_summary,lag_autocorrelations,runs_test,monte_carlo_resample,chronological_model_test,clean_multipliers,wilson_interval
+from aviator_ai.analytics import distribution_summary,lag_autocorrelations,runs_test,monte_carlo_resample,chronological_model_test,clean_multipliers,wilson_interval,walk_forward_model_test
 from aviator_ai.data import load_csv,parse_values
 
 st.set_page_config(page_title="AVIATOR AI Research Lab",page_icon="✈️",layout="wide")
@@ -55,6 +55,19 @@ if result["available"]:
     st.write({"ROC AUC":result["roc_auc"],"Test rounds":result["test_rows"]})
     st.info(result["note"])
 else: st.warning(result["reason"])
+st.subheader("Walk-forward model validation")
+st.caption("Expanding time windows: each fold is tested only on rounds after its training data.")
+wf=walk_forward_model_test(x,float(threshold))
+if wf["available"]:
+    w1,w2,w3,w4=st.columns(4)
+    w1.metric("Folds evaluated",str(wf["folds_evaluated"]))
+    w2.metric("Mean model accuracy",f"{wf['mean_accuracy']:.1%}")
+    w3.metric("Mean baseline accuracy",f"{wf['mean_baseline_accuracy']:.1%}")
+    w4.metric("Mean model Brier",f"{wf['mean_brier']:.4f}")
+    st.dataframe(pd.DataFrame(wf["fold_results"]),hide_index=True,use_container_width=True)
+    st.caption(wf["note"])
+else:
+    st.info(wf["reason"])
 st.subheader("Monte Carlo resampling")
 st.write(monte_carlo_resample(x,horizon=int(horizon)))
 st.warning("Bootstrap resampling describes the uploaded sample. It is not a live next-round prediction.")
