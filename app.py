@@ -2,7 +2,7 @@ from __future__ import annotations
 import pandas as pd
 import plotly.express as px
 import streamlit as st
-from aviator_ai.analytics import distribution_summary,lag_autocorrelations,runs_test,monte_carlo_resample,chronological_model_test,clean_multipliers
+from aviator_ai.analytics import distribution_summary,lag_autocorrelations,runs_test,monte_carlo_resample,chronological_model_test,clean_multipliers,wilson_interval
 from aviator_ai.data import load_csv,parse_values
 
 st.set_page_config(page_title="AVIATOR AI Research Lab",page_icon="✈️",layout="wide")
@@ -32,6 +32,10 @@ for c,(label,value) in zip(cols,[("Rounds",f"{s['count']:,}"),("Median",f"{s['me
 left,right=st.columns(2)
 with left: st.plotly_chart(px.histogram(pd.DataFrame({"multiplier":x}),x="multiplier",nbins=40,title="Observed multiplier distribution"),use_container_width=True)
 with right: st.plotly_chart(px.line(pd.DataFrame({"round":range(max(1,len(x)-99),len(x)+1),"multiplier":x[-100:]}),x="round",y="multiplier",title="Last 100 imported rounds"),use_container_width=True)
+st.subheader("Observed hit rates and 95% Wilson intervals")
+rate_rows=[wilson_interval(x,t) for t in (2.0,5.0,10.0)]
+st.dataframe(pd.DataFrame([{"Threshold":f">={r['threshold']:.0f}x","Hits":r["hits"],"Rounds":r["count"],"Observed rate":f"{r['rate']:.1%}","95% lower":f"{r['lower']:.1%}","95% upper":f"{r['upper']:.1%}"} for r in rate_rows]),hide_index=True,use_container_width=True)
+st.caption(rate_rows[0]["note"]+" These intervals describe the imported sample, not the next round.")
 st.subheader("Sample quantiles")
 st.dataframe(pd.DataFrame({"Quantile":["25%","50%","75%","90%","95%"],"Multiplier":[s[k] for k in ["q25","median","q75","q90","q95"]]}),hide_index=True,use_container_width=True)
 st.subheader("Randomness diagnostics")
